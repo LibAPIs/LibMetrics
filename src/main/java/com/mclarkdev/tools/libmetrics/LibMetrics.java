@@ -12,6 +12,8 @@ import org.json.JSONObject;;
  * LibMetrics // LibMetrics
  *
  * A simple java helper library for collecting application runtime metrics.
+ * 
+ * @author Matthew R. Clark (MClarkDev.com, 2021-2026)
  */
 public class LibMetrics {
 
