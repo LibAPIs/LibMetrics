@@ -6,7 +6,7 @@ import java.lang.management.ManagementFactory;
 import java.util.HashMap;
 import java.util.Set;
 
-import org.json.JSONObject;;
+import org.json.JSONObject;
 
 /**
  * LibMetrics // LibMetrics
@@ -40,116 +40,70 @@ public class LibMetrics {
 	 * @param name
 	 */
 	public void hitCounter(double count, String... name) {
-		if (name == null) {
-			throw new IllegalArgumentException("name cannot be null");
-		}
-
 		synchronized (counterCache) {
-
-			JSONObject outer = counterCache;
-			for (int x = 0; x < name.length - 1; x++) {
-
-				JSONObject inner = outer.optJSONObject(name[x]);
-				if (inner == null) {
-
-					inner = new JSONObject();
-					outer.put(name[x], inner);
-				}
-				outer = inner;
-			}
-
+			JSONObject parent = parentOf(name, true);
 			String key = name[name.length - 1];
-			double current = outer.optDouble(key, 0);
-			outer.put(key, current + count);
+			parent.put(key, parent.optDouble(key, 0) + count);
 		}
 	}
 
 	/**
-	 * Get a single counter by name.
-	 * 
-	 * @param name
-	 * @return
+	 * Read a counter without creating or replacing nodes.
+	 *
+	 * @param name path to the counter
+	 * @return the numeric value, or zero for a missing or non-numeric counter
 	 */
 	public double getCounter(String... name) {
-		if (name == null) {
-			throw new IllegalArgumentException("name cannot be null");
+		synchronized (counterCache) {
+			JSONObject parent = parentOf(name, false);
+			return parent == null ? 0 : parent.optDouble(name[name.length - 1], 0);
 		}
-
-		JSONObject outer = counterCache;
-		for (String key : name) {
-
-			JSONObject inner = outer.optJSONObject(key);
-			if (inner == null) {
-
-				inner = new JSONObject();
-				outer.put(key, inner);
-			}
-			outer = inner;
-		}
-
-		return outer.getDouble("value");
 	}
 
 	/**
 	 * Set the value for a counter.
-	 * 
-	 * @param name
-	 * @param value
+	 *
+	 * @param value new value
+	 * @param name path to the counter
 	 */
 	public void setValue(Object value, String... name) {
-		if (name == null) {
-			throw new IllegalArgumentException("name cannot be null");
-		}
-
 		synchronized (counterCache) {
-
-			JSONObject outer = counterCache;
-			for (int x = 0; x < name.length - 1; x++) {
-
-				JSONObject inner = outer.optJSONObject(name[x]);
-				if (inner == null) {
-
-					inner = new JSONObject();
-					outer.put(name[x], inner);
-				}
-				outer = inner;
-			}
-
-			String key = name[name.length - 1];
-			outer.put(key, value);
+			JSONObject parent = parentOf(name, true);
+			parent.put(name[name.length - 1], value);
 		}
 	}
 
 	/**
 	 * Delete a whole node from the metrics tree.
-	 * 
-	 * @param node
-	 * @return
+	 *
+	 * @param node path to the node
+	 * @return true if the node was removed
 	 */
 	public boolean deleteNode(String... node) {
-		if (node == null) {
-			throw new IllegalArgumentException("node cannot be null");
-		}
-
 		synchronized (counterCache) {
-
-			JSONObject outer = counterCache;
-			for (int x = 0; x < node.length - 1; x++) {
-
-				JSONObject inner = outer.optJSONObject(node[x]);
-				if (inner == null) {
-
-					inner = new JSONObject();
-					outer.put(node[x], inner);
-				}
-				outer = inner;
-			}
-
-			// Remove and return success
-			String rem = node[node.length - 1];
-			Object o = outer.remove(rem);
-			return (o != null);
+			JSONObject parent = parentOf(node, false);
+			return parent != null && parent.remove(node[node.length - 1]) != null;
 		}
+	}
+
+	// Called with counterCache locked. Only writes may create intermediate nodes.
+	private JSONObject parentOf(String[] path, boolean create) {
+		if (path == null || path.length == 0) {
+			throw new IllegalArgumentException("counter path cannot be null or empty");
+		}
+		JSONObject parent = counterCache;
+		for (int i = 0; i < path.length - 1; i++) {
+			JSONObject child = parent.optJSONObject(path[i]);
+			if (child == null) {
+				if (!create) {
+					return null;
+				}
+				child = new JSONObject();
+				parent.put(path[i], child);
+			}
+			parent = child;
+		}
+		return parent;
 	}
 
 	/**
