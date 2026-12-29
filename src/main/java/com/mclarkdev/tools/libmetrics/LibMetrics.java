@@ -26,18 +26,27 @@ public class LibMetrics {
 	}
 
 	/**
-	 * Increment the value of a single counter by one.
-	 * 
-	 * @param name
+	 * Increments a counter by one. Missing or nonnumeric values start at zero.
+	 * Each path component is a separate key. For example, {@code "http", "hits"}
+	 * selects {@code hits} inside {@code http}. Writes replace non-object parents
+	 * with objects.
+	 *
+	 * @param name one or more keys from the root to the counter
+	 * @throws IllegalArgumentException if the path is null or empty
 	 */
 	public void hitCounter(String... name) {
 		hitCounter(1, name);
 	}
 
 	/**
-	 * Increment the value of a single counter by the specified value.
-	 * 
-	 * @param name
+	 * Increments a counter by the supplied amount. Missing or nonnumeric values start at zero.
+	 * Each path component is a separate key. For example, {@code "http", "hits"}
+	 * selects {@code hits} inside {@code http}. Writes replace non-object parents
+	 * with objects.
+	 *
+	 * @param count amount to add, which may be negative
+	 * @param name one or more keys from the root to the counter
+	 * @throws IllegalArgumentException if the path is null or empty
 	 */
 	public void hitCounter(double count, String... name) {
 		synchronized (counterCache) {
@@ -107,9 +116,10 @@ public class LibMetrics {
 	}
 
 	/**
-	 * Get the details of the counter cache.
-	 * 
-	 * @return
+	 * Exposes this collector's current metrics tree. Changes to the returned object
+	 * affect subsequent reads.
+	 *
+	 * @return the live JSON object backing this collector
 	 */
 	public JSONObject getDetails() {
 
@@ -181,18 +191,20 @@ public class LibMetrics {
 	}
 
 	/**
-	 * Get a reference to the default metrics collector.
-	 * 
-	 * @return
+	 * Selects the same cache as {@code instance("default")}.
+	 *
+	 * @return the shared default collector
 	 */
 	public static LibMetrics instance() {
 		return instance(null);
 	}
 
 	/**
-	 * Get a reference to a named metrics collector.
-	 * 
-	 * @return
+	 * Looks up a collector by name, creating it on first use. Distinct names
+	 * have independent counter trees.
+	 *
+	 * @param cache cache name, or {@code null} to select {@code "default"}
+	 * @return the shared collector for that name
 	 */
 	public static synchronized LibMetrics instance(String cache) {
 		cache = (cache != null) ? cache : "default";
